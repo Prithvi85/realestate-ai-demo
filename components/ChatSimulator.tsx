@@ -20,6 +20,7 @@ import {
   VIEWING_SLOTS,
   ViewingSlot,
 } from "@/lib/demo-data";
+import { US_STATES } from "@/lib/us-locations";
 
 interface ChatSimulatorProps {
   messages: ChatMessage[];
@@ -61,7 +62,52 @@ export function ChatSimulator({
   onAskProperty,
 }: ChatSimulatorProps) {
   const [input, setInput] = useState("");
+  const [selectedState, setSelectedState] = useState("CA");
+  const [selectedCounty, setSelectedCounty] = useState("Los Angeles County");
+  const [selectedCity, setSelectedCity] = useState("Los Angeles");
+  const [customTown, setCustomTown] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+
+  const activeStateObj =
+    US_STATES.find((s) => s.code === selectedState) || US_STATES[0];
+  const countyNames = Object.keys(activeStateObj.counties);
+  const activeCounty = countyNames.includes(selectedCounty)
+    ? selectedCounty
+    : countyNames[0];
+  const cityNames = activeStateObj.counties[activeCounty] || [];
+  const activeCity =
+    selectedCity === "__custom__"
+      ? "__custom__"
+      : cityNames.includes(selectedCity)
+      ? selectedCity
+      : cityNames[0] || "";
+
+  const handleStateChange = (code: string) => {
+    setSelectedState(code);
+    const nextState = US_STATES.find((s) => s.code === code) || US_STATES[0];
+    const nextCounty = Object.keys(nextState.counties)[0];
+    setSelectedCounty(nextCounty);
+    setSelectedCity(nextState.counties[nextCounty]?.[0] || "");
+    setCustomTown("");
+  };
+
+  const handleCountyChange = (county: string) => {
+    setSelectedCounty(county);
+    setSelectedCity(activeStateObj.counties[county]?.[0] || "");
+    setCustomTown("");
+  };
+
+  const handleApplyUsLocation = () => {
+    if (isTyping) return;
+    const place =
+      activeCity === "__custom__" && customTown.trim()
+        ? customTown.trim()
+        : activeCity === "__custom__"
+        ? "Countryside / Rural area"
+        : activeCity;
+    const formatted = `${place}, ${activeCounty}, ${activeStateObj.code}`;
+    onSendMessage(`Preferred area: ${formatted}`);
+  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -152,6 +198,70 @@ export function ChatSimulator({
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* US State / County / City Selector */}
+      <div className="border-b border-slate-100 bg-white px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+            <MapPin className="h-3.5 w-3.5 text-[#4F46E5]" />
+            US Area:
+          </span>
+          <select
+            value={selectedState}
+            onChange={(e) => handleStateChange(e.target.value)}
+            aria-label="Select US State"
+            className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2 py-1 text-xs text-[#0F172A] focus:border-[#4F46E5] focus:outline-none"
+          >
+            {US_STATES.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.name} ({s.code})
+              </option>
+            ))}
+          </select>
+          <select
+            value={activeCounty}
+            onChange={(e) => handleCountyChange(e.target.value)}
+            aria-label="Select County"
+            className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2 py-1 text-xs text-[#0F172A] focus:border-[#4F46E5] focus:outline-none"
+          >
+            {countyNames.map((county) => (
+              <option key={county} value={county}>
+                {county}
+              </option>
+            ))}
+          </select>
+          <select
+            value={activeCity}
+            onChange={(e) => setSelectedCity(e.target.value)}
+            aria-label="Select City"
+            className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2 py-1 text-xs text-[#0F172A] focus:border-[#4F46E5] focus:outline-none"
+          >
+            {cityNames.map((city) => (
+              <option key={city} value={city}>
+                {city}
+              </option>
+            ))}
+            <option value="__custom__">Town / Countryside / ZIP...</option>
+          </select>
+          {activeCity === "__custom__" && (
+            <input
+              type="text"
+              value={customTown}
+              onChange={(e) => setCustomTown(e.target.value)}
+              placeholder="Enter town, village, or ZIP"
+              className="w-44 rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1 text-xs text-[#0F172A] placeholder:text-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none"
+            />
+          )}
+          <button
+            type="button"
+            disabled={isTyping}
+            onClick={handleApplyUsLocation}
+            className="ml-auto rounded-lg bg-[#4F46E5] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+          >
+            Use Location
+          </button>
         </div>
       </div>
 

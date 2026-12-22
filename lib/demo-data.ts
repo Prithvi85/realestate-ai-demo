@@ -1,3 +1,5 @@
+import { matchUsLocationFromText } from "@/lib/us-locations";
+
 export type QualificationStatus = "Unqualified" | "In Progress" | "Qualified";
 
 export type BookingStatus =
@@ -281,6 +283,9 @@ export function detectBudget(text: string): string | null {
 
 export function detectArea(text: string): string | null {
   const lower = text.toLowerCase();
+  if (lower.includes("preferred area:")) {
+    return text.replace(/preferred area:\s*/i, "").trim();
+  }
   if (lower.includes("marina") || lower.includes("harbor") || lower.includes("2bhk")) {
     return "Harbor Marina";
   }
@@ -290,7 +295,14 @@ export function detectArea(text: string): string | null {
   if (lower.includes("oakwood") || lower.includes("garden") || lower.includes("villa") || lower.includes("4bhk")) {
     return "Oakwood Estates";
   }
-  return null;
+  const zipMatch = text.match(/\b(\d{5})\b/);
+  if (zipMatch) {
+    return `US ZIP ${zipMatch[1]}`;
+  }
+  if (lower.includes("countryside") || lower.includes("rural") || lower.includes("town")) {
+    return text.trim();
+  }
+  return matchUsLocationFromText(text);
 }
 
 export function detectTimeline(text: string): string | null {
